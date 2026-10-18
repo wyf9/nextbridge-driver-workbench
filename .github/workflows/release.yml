@@ -1,0 +1,95 @@
+# Publish to PyPI via Trusted Publishing (OIDC) — no API token needed.
+#
+# One-time setup on PyPI (as the `nextbridge-workbench` project owner):
+#   1. https://pypi.org/manage/project/nextbridge-workbench/settings/publishing/
+#   2. "Add a new publisher" -> GitHub Actions
+#      - Owner:            wyf9
+#      - Repository name:  nextbridge-driver-workbench
+#      - Workflow name:    release.yml   (must match this file name exactly)
+#      - Environment:      (leave empty, or set both here and `environment:` below)
+#
+# Usage: bump `version` in pyproject.toml, then:
+#   git tag v<version> && git push origin v<version>
+
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Check version matches tag
+        run: |
+          pkg_version=$(uv run --no-project python -c \
+            "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "${{ github.event_name }}" = "push" ] && [ "$pkg_version" != "$tag" ]; then
+            echo "::error::pyproject version ($pkg_version) != tag ($tag)"
+            exit 1
+          fi
+          echo "VERSION=$pkg_version" >> "$GITHUB_ENV"
+
+      - name: Build sdist and wheel
+        run: uv build
+
+      - name: Sanity-check wheel contents
+        run: |
+          uv run --no-project python -m zipfile -l "dist/nextbridge_workbench-${VERSION}-py3-none-any.whl"
+          uv run --no-project python -c "
+          import csv, zipfile
+          w = 'dist/nextbridge_workbench-${VERSION}-py3-none-any.whl'
+          with zipfile.ZipFile(w) as z:
+              ep = z.read([n for n in z.namelist() if n.endswith('entry_points.txt')][0]).decode()
+          assert 'nextbridge.drivers' in ep and 'workbench' in ep, ep
+          print('entry points OK:')
+          print(ep)
+          "
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  # Dry-run against TestPyPI on manual dispatch; real publish only on tags.
+  publish-testpypi:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi-dryrun
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Publish to TestPyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  publish:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write # OIDC for trusted publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1

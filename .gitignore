@@ -1,0 +1,22 @@
+# Byte-compiled / build artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Virtual envs
+.venv/
+venv/
+
+# uv / tool caches
+.uv/
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store

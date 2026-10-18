@@ -1,0 +1,54 @@
+[project]
+name = "nextbridge-workbench"
+version = "0.1.0"
+description = "Workbench control-plane driver for NextBridge (reverse-WS RPC + bidirectional chat)"
+readme = "README.md"
+requires-python = ">=3.13"
+license = "GPL-3.0-or-later"
+authors = [{ name = "wyf9" }]
+keywords = ["nextbridge", "workbench", "driver", "plugin", "chat-bridge"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Communications :: Chat",
+]
+dependencies = [
+    "httpx>=0.28.1",
+    "websockets>=13.0",
+    "pydantic>=2.0",
+]
+
+[project.optional-dependencies]
+pair = ["pyyaml>=6.0", "tomli-w>=1.0"]
+
+[project.urls]
+Homepage = "https://github.com/wyf9/nextbridge-driver-workbench"
+Repository = "https://github.com/wyf9/nextbridge-driver-workbench"
+Issues = "https://github.com/wyf9/nextbridge-driver-workbench/issues"
+
+[project.entry-points."nextbridge.drivers"]
+workbench = "nextbridge_workbench.driver"
+
+[project.scripts]
+nextbridge-workbench = "nextbridge_workbench.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nextbridge_workbench"]
+
+[tool.ruff]
+line-length = 88
+indent-width = 4
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[dependency-groups]
+dev = ["build>=1.0", "ruff>=0.15.6", "twine>=6.0"]
